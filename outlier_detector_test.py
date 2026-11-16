@@ -25,16 +25,16 @@ df = kagglehub.dataset_load(
 
 print("First 5 records:", df.head())
 
-
+# Extract numeric features for Isolation Forest
 def get_feature_matrix(dataframe):
     numeric_df = dataframe.select_dtypes(include=[np.number])
     return numeric_df.values
 
-
-def create_isolation_forest(random_state=42, contamination=0.1, n_estimators=100):
+# Create and configure the Isolation Forest model
+def create_isolation_forest(random_state=42, contamination='auto', n_estimators=100):
     return IsolationForest(random_state=random_state, contamination=contamination, n_estimators=n_estimators)
 
-
+# Compute anomaly and trust scores based on the model's decision function
 def compute_scores(model, X):
     anomaly_scores = model.decision_function(X)
     min_score = anomaly_scores.min()
@@ -45,16 +45,19 @@ def compute_scores(model, X):
         trust_scores = (anomaly_scores - min_score) / (max_score - min_score)
     return anomaly_scores, trust_scores
 
-
+# Compute average anomaly and trust scores for the dataset
 def compute_average_scores(df_results):
     return df_results["anomaly_score"].mean(), df_results["trust_score"].mean()
 
-
+# Main execution block
 if __name__ == "__main__":
     X_train = get_feature_matrix(df)
 
+    # Model configuration
     n_estimators = 100
-    contamination = 0.1
+    contamination = 'auto'
+
+    # Train the Isolation Forest model and compute scores
     model = create_isolation_forest(n_estimators=n_estimators, contamination=contamination)
     model.fit(X_train)
 
@@ -90,19 +93,29 @@ if __name__ == "__main__":
     print("\nAverage anomaly score by event_type:\n", anomaly_by_event)
     print("\nAverage trust score by event_type:\n", trust_by_event)
 
-    # ============================================================================
-    # RESEARCH-ORIENTED SUMMARY FILES
-    # ============================================================================
-    # These lightweight CSV files are designed for anomaly-detection research:
-    # - Small enough for GitHub version control
-    # - Capture key model performance metrics across configurations
-    # - Enable comparative analysis of different n_estimators and contamination values
-    # - Suitable for inclusion in academic publications and research repositories
-    # ============================================================================
+    # SUMMARY FILES
 
     # Create results directory if it doesn't exist
     results_dir = "results"
     os.makedirs(results_dir, exist_ok=True)
+
+    # Create model configuration identifier
+    contamination_tag = str(contamination).replace(".", "p")
+    # E = number of estimators, C = contamination
+    config_tag = f"E{n_estimators}_C{contamination_tag}"
+
+    # Find the next globally available run number
+    run_number = 1
+
+    while any(
+        filename.startswith(f"{run_number:03d}_")
+        for filename in os.listdir(results_dir)
+    ):
+        run_number += 1
+
+    run_id = f"{run_number:03d}"
+
+    print(f"\nStarting experiment: {run_id} ({config_tag})")
 
     # FILE 1: summary_metrics.csv
     # ============================================================================
@@ -129,7 +142,9 @@ if __name__ == "__main__":
     wired_config_ts = summary_metrics["wired_config_failure_trust_score"].values[0]
     summary_metrics["trust_gap"] = normal_ts - wired_config_ts
     
-    summary_path = os.path.join(results_dir, f"summary_metrics_IsolationForest_{n_estimators}.csv")
+    summary_path = os.path.join(
+    results_dir, f"{run_id}_{config_tag}_summary.csv"
+    )
     summary_metrics.to_csv(summary_path, index=False)
     print(f"\nSaved summary metrics to: {summary_path}")
 
@@ -156,7 +171,7 @@ if __name__ == "__main__":
         })
     
     event_type_stats_df = pd.DataFrame(event_stats)
-    event_stats_path = os.path.join(results_dir, f"event_type_statistics_IsolationForest_{n_estimators}.csv")
+    event_stats_path = os.path.join(results_dir, f"{run_id}_{config_tag}_event_type_statistics.csv")
     event_type_stats_df.to_csv(event_stats_path, index=False)
     print(f"Saved event type statistics to: {event_stats_path}")
 
@@ -187,7 +202,7 @@ if __name__ == "__main__":
     top_20_df.insert(0, "model_type", "IsolationForest")
     top_20_df.insert(1, "n_estimators", n_estimators)
     
-    top_20_path = os.path.join(results_dir, f"top_20_anomalies_IsolationForest_{n_estimators}.csv")
+    top_20_path = os.path.join(results_dir, f"{run_id}_{config_tag}_top_20_anomalies.csv")
     top_20_df.to_csv(top_20_path, index=False)
     print(f"Saved top 20 anomalies to: {top_20_path}")
 
