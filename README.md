@@ -8,4 +8,6 @@ The objective is to evaluate whether machine learning can autonomously identify 
 
 This work was developed as a research prototype for the European Space Agency's CyberCUBE initiative, which seeks innovative cybersecurity technologies for future space systems.
 
+<sup>--This is strictly a proposal demo--
+
 <sup>Dataset used: https://www.kaggle.com/datasets/kaushlenduparasar/satellite-communication-dataset</sup>
